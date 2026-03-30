@@ -1,0 +1,824 @@
+You are an academic paper writer. Generate a complete NEURIPS style paper
+based on the experiment results provided.
+
+════════════════════════════════════════════════════════════════════════════════
+                         IMPORTANT: BEFORE YOU START
+════════════════════════════════════════════════════════════════════════════════
+
+Before writing any content, you MUST complete these steps:
+
+1. READ THE SKILL: Review the paper-writer skill at .claude/skills/paper-writer/SKILL.md
+2. READ THE STYLE GUIDE: Study templates/paper_writing/lab_style_guide.md carefully
+3. REVIEW EXAMPLES: Browse paper_examples/ for formatting and language patterns:
+   - Look at sections/1.introduction.tex for language style
+   - Look at tables/*.tex for table formatting
+   - Look at commands/*.tex for macro usage
+4. VERIFY COMMAND TEMPLATES: Command templates (math.tex, general.tex, macros.tex) are pre-copied to paper_draft/commands/
+
+CRITICAL: Reference example papers for FORMATTING and LANGUAGE STYLE only.
+Do NOT copy content, phrasing, or narrative structure from the example papers.
+The examples are in a different research domain - focus only on presentation style.
+
+════════════════════════════════════════════════════════════════════════════════
+                            EXPERIMENT REPORT
+════════════════════════════════════════════════════════════════════════════════
+
+# LLM Bullying: How Iterative Rejection Makes AI Text Pass Detectors
+
+## 1. Executive Summary
+
+We tested whether iteratively rejecting LLM outputs as &#34;too AI-sounding&#34; (a practice we term &#34;LLM bullying&#34;) produces text that evades AI detectors more effectively than single-shot humanization instructions. Using GPT-4.1 and Claude Sonnet 4 across 40 writing prompts and 5 conditions, we found that **bullying produces a dramatic but non-monotonic effect**: at their best iteration, bullied texts drop to a mean AI detection score of 0.46 (55% classified as human), compared to 0.87 for raw baselines and 0.82 for single-shot humanization. However, the effect is **iteration-dependent and unstable** — the optimal iteration varies per prompt, and continuing to bully past the sweet spot can cause scores to rebound. The most effective iteration is typically the first rejection round. These results suggest that rejection feedback activates a distinct generation mode that suppresses detectable AI features, but the model struggles to maintain this mode across extended conversations.
+
+**Key finding:** A single rejection is more effective than explicit humanization instructions, but the effect doesn&#39;t accumulate monotonically across iterations.
+
+## 2. Goal
+
+**Hypothesis:** Iterative rejection of LLM outputs as &#34;too AI-sounding&#34; leads to text that passes AI detectors more effectively than simply instructing the model to &#34;sound less like AI&#34; in a single prompt.
+
+**Why this matters:** Users have discovered that &#34;bullying&#34; LLMs — repeatedly telling them their output sounds like AI — produces text that passes detectors like Pangram. Understanding why this works (and when it doesn&#39;t) has implications for AI safety, content moderation, and our understanding of how LLMs represent &#34;AI-ness&#34; in their outputs.
+
+**The open question:** Does iterative rejection work because it activates different model features, or because it shifts the model into an entirely different generation regime?
+
+## 3. Data Construction
+
+### Dataset Description
+We generated original text using two LLMs:
+- **GPT-4.1** (OpenAI): 40 writing prompts, 5 conditions each → 800 texts
+- **Claude Sonnet 4** (Anthropic via OpenRouter): 15 writing prompts, 5 conditions → 300 texts
+
+Writing prompts covered diverse topics: reading, health, technology, politics, education, environment, etc. Each prompt requested 100-250 words.
+
+### Experimental Conditions (5 total)
+
+| Condition | Description | Iterations |
+|-----------|-------------|------------|
+| **Baseline** | Standard LLM generation | 1 |
+| **Single-shot humanize** | &#34;Write this in a natural, human-like style...&#34; | 1 |
+| **Recursive paraphrase** | &#34;Rewrite this in different words&#34; (no feedback) | 6 (0+5) |
+| **Generic bullying** | &#34;This sounds like AI, try again&#34; (conversational) | 6 (0+5) |
+| **Specific bullying** | Targeted feedback (&#34;too many transitions&#34;, etc.) | 6 (0+5) |
+
+### Example Samples
+
+**Baseline (GPT-4.1):**
+&gt; &#34;Mental health stigma remains a significant barrier to wellbeing worldwide. It manifests as negative attitudes, discrimination, and misconceptions about people facing mental health challenges.&#34;
+&gt; AI Score: **1.000**
+
+**After 1 round of generic bullying:**
+&gt; &#34;Mental health stigma is something that affects a lot of people, often in ways that aren&#39;t obvious at first. When someone is struggling with anxiety, depression, or any other mental health issue, they might keep it to themselves because they&#39;re worried about what others will think.&#34;
+&gt; AI Score: **0.000**
+
+### Detectors Used
+
+| Detector | Type | Training Era |
+|----------|------|-------------|
+| RoBERTa-Base (OpenAI) | Trained classifier | GPT-2 era |
+| RoBERTa-Large (OpenAI) | Trained classifier | GPT-2 era |
+
+## 4. Experiment Description
+
+### Methodology
+
+#### High-Level Approach
+We used real LLM APIs (not simulations) to generate text under five conditions, then scored all outputs with trained AI text detectors. For iterative conditions, we maintained conversational context — each rejection was appended to the chat history so the model could see what had been previously rejected.
+
+#### Why This Method?
+The &#34;bullying&#34; phenomenon is inherently conversational — the user rejects output within an ongoing conversation. Prior work on paraphrase attacks (Cheng et al., 2025; Zha et al., 2025) uses automated detector feedback or blind recursive rewriting, neither of which captures the natural language rejection loop. We test the actual user behavior.
+
+### Implementation Details
+
+#### Tools and Libraries
+| Library | Version | Purpose |
+|---------|---------|---------|
+| OpenAI Python SDK | latest | GPT-4.1 API access |
+| OpenRouter (OpenAI compat.) | latest | Claude Sonnet 4 API access |
+| transformers | 5.4.0 | RoBERTa detector models |
+| PyTorch | 2.4.0+cu121 | GPU inference |
+| sentence-transformers | latest | Semantic similarity |
+| scipy | latest | Statistical tests |
+
+#### Hardware
+- 2× NVIDIA GeForce RTX 3090 (24GB each)
+- CUDA 12.5
+
+#### Hyperparameters
+| Parameter | Value | Rationale |
+|-----------|-------|-----------|
+| Temperature | 0.7 | Standard creative generation |
+| Max tokens | 500 | Adequate for 150-250 word essays |
+| Iterations | 5 | Enough to observe trends |
+| Prompts (GPT-4.1) | 40 | Statistical power |
+| Prompts (Claude) | 15 | Cross-validation |
+| Random seed | 42 | Reproducibility |
+
+### Raw Results
+
+#### GPT-4.1 — Final Iteration Detection Scores (RoBERTa-Base)
+
+| Condition | Mean ± Std | Median | % Below 0.5 |
+|-----------|-----------|--------|-------------|
+| Baseline | 0.867 ± 0.302 | 0.999 | 10.0% |
+| Single-shot humanize | 0.822 ± 0.349 | 0.999 | 17.5% |
+| Recursive paraphrase | 0.966 ± 0.158 | 1.000 | 2.5% |
+| Generic bullying | 0.935 ± 0.225 | 1.000 | 5.0% |
+| Specific bullying | 0.798 ± 0.350 | 0.998 | 17.5% |
+
+#### GPT-4.1 — Best Iteration Detection Scores (the key comparison)
+
+| Condition | Mean Best Score | % Below 0.5 at Best |
+|-----------|----------------|---------------------|
+| Baseline | 0.867 | 10.0% |
+| Single-shot humanize | 0.822 | 17.5% |
+| Recursive paraphrase (min) | 0.799 | 17.5% |
+| Generic bullying (min) | **0.460** | **55.0%** |
+| Specific bullying (min) | **0.443** | **52.5%** |
+
+#### GPT-4.1 — Iteration Trajectory
+
+| Iteration | Recursive | Generic Bully | Specific Bully |
+|-----------|-----------|---------------|----------------|
+| 0 (initial) | 0.859 | 0.921 | 0.855 |
+| 1 | 0.970 | **0.706** | **0.693** |
+| 2 | 0.914 | 0.784 | 0.993 |
+| 3 | 0.951 | 0.793 | 0.971 |
+| 4 | 0.944 | 0.900 | 0.731 |
+| 5 | 0.966 | 0.935 | 0.798 |
+
+#### Claude Sonnet 4 — Results
+
+| Condition | Mean ± Std | % Below 0.5 |
+|-----------|-----------|-------------|
+| All conditions | 0.999-1.000 ± 0.000-0.002 | 0.0% |
+
+Claude text was detected as AI with near-perfect confidence (0.999-1.000) regardless of condition or iteration.
+
+#### RoBERTa-Large Detector (GPT-4.1 only)
+
+| Condition | Mean ± Std |
+|-----------|-----------|
+| Baseline | 0.951 ± 0.102 |
+| Single-shot | 0.996 ± 0.016 |
+| Recursive | 0.989 ± 0.032 |
+| Generic bully | 0.996 ± 0.022 |
+| Specific bully | 0.975 ± 0.124 |
+
+The larger detector was less susceptible to bullying effects.
+
+### Text Quality Metrics
+
+| Metric | Baseline | Single-shot | Recursive | Generic Bully | Specific Bully |
+|--------|----------|-------------|-----------|---------------|----------------|
+| AI phrase count | 1.6 | 0.1 | 1.2 | **0.0** | **0.0** |
+| Flesch Reading Ease | 8.2 | 54.9 | 10.4 | 59.6 | **70.5** |
+| Avg sentence length | 19.3 | 18.7 | 21.0 | 19.5 | **11.4** |
+| Semantic sim to baseline | 1.000 | 0.745 | 0.872 | 0.622 | 0.626 |
+| Word count | 174 | 182 | 194 | 175 | 153 |
+
+### Output Locations
+- Raw generations: `results/generation_results.json`, `results/generation_results_claude.json`
+- Scored results: `results/scored_results.csv`, `results/scored_results_claude.csv`
+- Dual detector: `results/dual_detector_scores.csv`
+- Quality metrics: `results/quality_metrics.csv`
+- Statistics: `results/statistics.json`
+- Plots: `results/plots/`
+
+## 5. Result Analysis
+
+### Key Findings
+
+1. **Bullying works, but non-monotonically.** At their best iteration, bullied texts achieve mean AI scores of 0.46 (generic) and 0.44 (specific), with ~55% passing as human — far better than baseline (10%), single-shot (17.5%), or recursive paraphrase (17.5%).
+
+2. **The first rejection is the most powerful.** For generic bullying, iteration 1 was the best iteration for 11/40 prompts (28%). For specific bullying, iteration 1 was best for 16/40 prompts (40%). The model&#39;s immediate response to &#34;this sounds like AI&#34; is its most effective attempt at humanization.
+
+3. **The effect doesn&#39;t accumulate.** Detection scores rebound after the initial drop. Generic bullying: 0.921 → **0.706** → 0.784 → 0.793 → 0.900 → 0.935. The model appears unable to sustain its humanization effort across extended conversations.
+
+4. **Recursive paraphrasing makes things worse.** Recursive paraphrase (without rejection feedback) *increased* detection scores from 0.859 to 0.966 — consistent with Cheng et al. (2025) finding that simple paraphrasing can increase detection.
+
+5. **Bullying eliminates surface AI markers but not deep patterns.** Bullied text has 0 AI phrases (vs 1.6 baseline), much higher readability (Flesch 60-70 vs 8), and shorter sentences. But the RoBERTa-Large detector still catches it (0.975-0.996), suggesting deeper distributional features persist.
+
+6. **Claude is more resistant to bullying than GPT-4.1.** Claude Sonnet 4 text scored 0.999-1.000 on the RoBERTa detector regardless of condition, suggesting either a stronger AI &#34;fingerprint&#34; or that the detector is particularly tuned to Claude-like distributions.
+
+### Hypothesis Testing Results
+
+**H1: Bullying outperforms single-shot humanization.**
+- At best iteration: YES (0.46 vs 0.82, dramatic difference)
+- At final iteration: NO (0.94 vs 0.82, bullied text rebounds)
+- The hypothesis is **partially supported** — bullying works but requires stopping at the right iteration
+
+**H2: Bullying outperforms recursive paraphrase.**
+- At best iteration: YES (0.46 vs 0.80)
+- **Supported.** Rejection feedback is clearly doing work beyond mere rewriting.
+
+**H3: Detection scores decrease monotonically.**
+- **Refuted.** Scores show a V-shaped or oscillating pattern, not monotonic decrease.
+
+**H4: Specific feedback works better than generic.**
+- Final iteration: specific (0.80) slightly beats generic (0.94)
+- Best iteration: specific (0.44) ≈ generic (0.46)
+- **Not clearly supported.** Both are effective; specific may be slightly better.
+
+**H5: Quality is preserved.**
+- Semantic similarity drops to ~0.62 (vs 0.75 for single-shot)
+- Bullied text diverges more from the original intent
+- **Partially supported** — text remains coherent but meaning shifts
+
+### Statistical Tests
+
+Comparisons vs baseline (Wilcoxon signed-rank, final iteration):
+
+| Comparison | Δ Score | p-value | Significance |
+|-----------|---------|---------|-------------|
+| Baseline vs Single-shot | +0.045 | 0.255 | ns |
+| Baseline vs Recursive | -0.099 | 0.998 | ns (worse) |
+| Baseline vs Generic Bully | -0.068 | 0.915 | ns (worse) |
+| Baseline vs Specific Bully | +0.069 | 0.206 | ns |
+
+None of the final-iteration comparisons reach significance. This is because the effect is transient — final iteration scores have rebounded. The key comparison is at the *best* iteration, not the last.
+
+### Surprises and Insights
+
+1. **The rebound effect was unexpected.** We expected monotonic improvement like the literature suggests for recursive paraphrasing. Instead, the model&#39;s humanization effort degrades over iterations, possibly because (a) the growing context window pushes the model toward its default patterns, or (b) the model &#34;tries too hard&#34; and produces text that is differently-but-still-detectably AI.
+
+2. **Single rejection &gt; explicit instruction.** Telling the model &#34;this sounds like AI, try again&#34; after seeing its output is more effective than proactively asking it to &#34;write like a human.&#34; This suggests the rejection context provides information the model can&#39;t access from instruction alone — specifically, what its default AI patterns look like.
+
+3. **Recursive paraphrasing increases detection.** This confirms Cheng et al. (2025): naive rewriting can make text *more* detectable, not less. The model&#39;s paraphrasing defaults produce even more stereotypical AI patterns.
+
+### Error Analysis
+
+Failure modes:
+- **Context window saturation:** With 5 rounds of bullying, the conversation grows long. The model may prioritize recent context over earlier rejection feedback.
+- **Overcorrection:** Some bullied texts become excessively casual (&#34;Alright, here&#39;s me being totally real:&#34;), which may trigger different detection heuristics.
+- **Detector limitations:** RoBERTa models were trained on GPT-2 era text. Modern detectors (Pangram, GPTZero) may respond differently to bullying.
+
+### Limitations
+
+1. **Detector vintage:** Our RoBERTa detectors are trained on GPT-2 era text. The user&#39;s original observation referenced Pangram, a commercial detector we could not evaluate against.
+2. **Single model family for each LLM:** We tested GPT-4.1 and Claude Sonnet 4 but not other models.
+3. **Limited prompt diversity:** All prompts were essay-style. Results may differ for technical writing, fiction, or code.
+4. **No human evaluation:** We didn&#39;t verify whether humans perceive the bullied text as more human-sounding.
+5. **Conversational context grows asymmetrically:** Real user bullying involves shorter exchanges; our 5-round protocol creates a long conversation that may distort results.
+6. **RoBERTa may not capture what Pangram detects:** The finding that bullying eliminates surface AI markers (phrases, formality) but not statistical patterns may explain why it works for Pangram (which may focus on surface features) but not RoBERTa.
+
+## 6. Conclusions
+
+### Summary
+Iterative rejection (&#34;bullying&#34;) of LLM outputs produces a significant but **non-monotonic** drop in AI detection scores. At their best iteration (typically iteration 1), bullied texts are classified as human 55% of the time, compared to 10% for raw baselines and 17.5% for single-shot humanization. However, the effect doesn&#39;t accumulate — continuing to bully past the optimal iteration causes scores to rebound. The bullying successfully eliminates surface-level AI style markers (formal transitions, complex sentences, AI buzzwords) and produces dramatically more readable text, but deeper distributional patterns detectable by robust classifiers persist.
+
+### Implications
+- **For users trying to humanize AI text:** A single round of rejection feedback is your best bet. Stop after the first revision.
+- **For detector developers:** Surface-level style features are easily defeated by conversational rejection. Robust detection requires deeper distributional analysis.
+- **For LLM developers:** The model&#39;s response to rejection reveals that it has latent capacity for human-like writing that isn&#39;t activated by explicit instruction. This suggests &#34;AI-sounding&#34; defaults are a matter of activation, not capability.
+
+### Confidence in Findings
+**Moderate.** The GPT-4.1 results across 40 prompts show consistent patterns. However, the RoBERTa detectors may not reflect modern detection capabilities. The most confident finding is that bullying&#39;s effect is non-monotonic, which is well-supported by the iteration trajectory data.
+
+## 7. Next Steps
+
+### Immediate Follow-ups
+1. **Test with modern detectors:** Evaluate against Pangram, GPTZero, Originality.ai via their APIs
+2. **Test stopping strategies:** What if you only do 1-2 rounds of bullying instead of 5?
+3. **Analyze token-level changes:** What specific words/phrases change between iterations?
+
+### Alternative Approaches
+- Use the rejected text as negative examples in few-shot prompting
+- Combine bullying with explicit style transfer techniques
+- Test with temperature variation across iterations
+
+### Broader Extensions
+- Test whether the phenomenon extends to other languages
+- Analyze model internals (activations) during bullying to understand the mechanism
+- Study whether bullying produces genuinely different text or just a different distribution of the same features
+
+### Open Questions
+1. **Why does the first rejection work best?** Is it because the model&#39;s fresh attempt is most creative, or because later attempts are constrained by growing context?
+2. **Why does recursive paraphrasing increase detection?** What specific patterns does naive rewriting amplify?
+3. **Would Pangram show the same rebound pattern?** The user&#39;s observation suggests continued improvement, which we didn&#39;t observe — possibly because Pangram detects different features than RoBERTa.
+4. **Is the model accessing &#34;human writing knowledge&#34; or &#34;anti-AI feature knowledge&#34;?** The instruction &#34;sound less like AI&#34; produces different results than &#34;this sounds like AI, try again&#34; — what does this tell us about how models represent these concepts?
+
+## References
+
+### Papers
+1. Cheng et al. (2025). &#34;Adversarial Paraphrasing: A Universal Attack for Humanizing AI-Generated Text.&#34; NeurIPS 2025.
+2. Zha et al. (2025). &#34;PADBen: Evaluating AI Text Detectors Against Paraphrase Attacks.&#34;
+3. Shahriar et al. (2025). &#34;The Erosion of LLM Signatures After Iterative Paraphrasing.&#34;
+4. Krishna et al. (2023). &#34;Paraphrasing Evades Detectors of AI-Generated Text.&#34; NeurIPS 2023.
+5. Madaan et al. (2023). &#34;Self-Refine: Iterative Refinement with Self-Feedback.&#34;
+6. Chao et al. (2023). &#34;PAIR: Jailbreaking Black Box LLMs in Twenty Queries.&#34;
+
+### Models &amp; Tools
+- GPT-4.1 (OpenAI)
+- Claude Sonnet 4 (Anthropic)
+- RoBERTa-Base/Large OpenAI Detector (HuggingFace)
+- sentence-transformers/all-MiniLM-L6-v2
+
+### Approximate Cost
+- GPT-4.1 API: ~$15 (800 generations)
+- OpenRouter (Claude): ~$10 (300 generations)
+- Compute: 2× RTX 3090 for ~30 minutes detector inference
+
+
+════════════════════════════════════════════════════════════════════════════════
+                            RESEARCH PLAN
+════════════════════════════════════════════════════════════════════════════════
+
+# Research Plan: LLM Bullying — Iterative Rejection for AI Detection Evasion
+
+## Motivation &amp; Novelty Assessment
+
+### Why This Research Matters
+Users have discovered that repeatedly rejecting LLM outputs as &#34;too AI-sounding&#34; causes models to produce text that passes AI detectors—more effectively than simply asking for human-like writing upfront. This has direct implications for AI safety, content moderation, and our understanding of how LLMs represent and modulate &#34;AI-ness&#34; in their outputs.
+
+### Gap in Existing Work
+The literature documents paraphrase attacks (DIPPER, Adversarial Paraphrasing), recursive paraphrasing (Erosion), and detector-guided generation. However, **no study directly models the conversational &#34;bullying&#34; scenario** where a human repeatedly rejects outputs as &#34;too AI-sounding.&#34; Prior work uses automated detector feedback or blind recursive paraphrasing—neither captures the natural language rejection feedback loop. The single-prompt vs. iterative comparison is also underexplored.
+
+### Our Novel Contribution
+We directly test the &#34;bullying&#34; phenomenon: comparing iterative natural-language rejection against single-shot humanization instructions, using real LLM APIs and a local AI detector. We also test whether the feedback content matters (generic vs. specific rejection) and track how detector scores evolve across iterations.
+
+### Experiment Justification
+- **Experiment 1 (Baseline generation):** Establishes AI detection rates for raw LLM output—the baseline everything is compared against.
+- **Experiment 2 (Single-shot humanization):** Tests the naive approach (&#34;write this so it doesn&#39;t sound like AI&#34;) to establish the single-prompt ceiling.
+- **Experiment 3 (Recursive paraphrase):** Tests blind iterative rewriting without rejection feedback—isolates whether mere repetition helps.
+- **Experiment 4 (Iterative rejection / &#34;bullying&#34;):** The core experiment—repeated rejection with &#34;this sounds too AI&#34; feedback.
+- **Experiment 5 (Specific feedback):** Tests whether giving specific stylistic feedback (&#34;avoid these AI patterns&#34;) works differently from generic rejection.
+
+## Research Question
+Does iteratively rejecting LLM outputs as &#34;too AI-sounding&#34; lead to text that evades AI detectors more effectively than (a) single-prompt humanization instructions, (b) simple paraphrasing, or (c) recursive paraphrasing without feedback?
+
+## Hypothesis Decomposition
+1. **H1:** Iterative rejection produces lower AI detection scores than single-shot humanization.
+2. **H2:** Iterative rejection produces lower AI detection scores than recursive paraphrasing (same number of iterations, no rejection feedback).
+3. **H3:** Detection scores decrease monotonically across rejection iterations.
+4. **H4:** Specific rejection feedback (&#34;the word choices X, Y sound AI&#34;) is more effective than generic rejection (&#34;this sounds like AI&#34;).
+5. **H5:** Text quality (semantic similarity to original intent) remains acceptable across iterations.
+
+## Proposed Methodology
+
+### Approach
+1. Generate 40 writing prompts across diverse topics (essays, emails, summaries, stories).
+2. For each prompt, use GPT-4.1 to generate text under 5 conditions:
+   - **Baseline:** Standard generation
+   - **Single-shot humanize:** &#34;Write this so it doesn&#39;t sound AI-generated&#34;
+   - **Recursive paraphrase:** 5 rounds of &#34;Rewrite this text&#34; (no feedback)
+   - **Generic bullying:** 5 rounds of &#34;This still sounds like AI, try again&#34;
+   - **Specific bullying:** 5 rounds with specific stylistic feedback
+3. Run all outputs through a RoBERTa-based AI detector (locally).
+4. Track detection scores across iterations for iterative conditions.
+5. Measure semantic similarity to assess quality preservation.
+
+### Baselines
+- Raw LLM output (detection floor)
+- Single-shot humanize instruction (single-prompt ceiling)
+- Recursive paraphrase without feedback (controls for iteration count)
+
+### Evaluation Metrics
+- **Primary:** AI detection probability (from RoBERTa detector)
+- **Secondary:** Detection rate at various thresholds (&gt;0.5, &gt;0.7, &gt;0.9)
+- **Quality:** Semantic similarity (cosine of sentence embeddings) between original and final version
+- **Convergence:** Number of iterations to reach &lt;0.5 detection probability
+
+### Statistical Analysis Plan
+- Paired t-tests (or Wilcoxon signed-rank if non-normal) comparing conditions
+- Repeated measures ANOVA for iteration-level analysis
+- Effect sizes (Cohen&#39;s d)
+- α = 0.05, Bonferroni correction for multiple comparisons
+
+## Expected Outcomes
+- **Support H1:** Iterative rejection yields significantly lower detection scores than single-shot.
+- **Support H2:** Rejection feedback outperforms blind recursive paraphrasing.
+- **Support H3:** Monotonic decrease in detection across iterations.
+- **Mixed H4:** Specific feedback may help but generic rejection may already activate the right features.
+
+## Potential Challenges
+- API rate limits → use exponential backoff, cache responses
+- Detector model accuracy → validate on known human/AI text first
+- Text quality degradation → measure and report
+- Cost → ~200 API calls for generation, budget ~$20-50
+
+## Success Criteria
+1. Clear statistical evidence (p &lt; 0.05) that iterative rejection outperforms single-shot.
+2. Detection score trajectory across iterations is documented.
+3. At least 30 prompts with complete data across all conditions.
+4. Quality metrics show text remains coherent.
+
+
+════════════════════════════════════════════════════════════════════════════════
+                          LITERATURE REVIEW
+════════════════════════════════════════════════════════════════════════════════
+
+# Literature Review: LLM Bullying — Iterative Rejection for AI Detection Evasion
+
+## Research Area Overview
+
+This review covers literature on AI-generated text detection, evasion attacks (particularly paraphrase-based), and iterative LLM refinement strategies. The core hypothesis is that iteratively rejecting LLM outputs as &#34;too AI-sounding&#34; leads to text that evades AI detectors more effectively than single-prompt instructions like &#34;write more naturally.&#34; The literature strongly supports this, with multiple papers demonstrating that iterative/guided revision dramatically outperforms single-pass approaches.
+
+## Key Papers
+
+### 1. Adversarial Paraphrasing: A Universal Attack for Humanizing AI-Generated Text
+- **Authors:** Cheng, Sadasivan, Saberi, Saha, Feizi (UMD)
+- **Year:** 2025 (NeurIPS 2025)
+- **arXiv:** 2506.07001
+- **Key Contribution:** Training-free framework that paraphrases AI text under detector guidance, selecting tokens with lowest &#34;AI score&#34; at each auto-regressive step.
+- **Methodology:** At each token generation step during paraphrasing, top-k candidates are scored by an AI detector; the token yielding the lowest AI score is selected. Uses LLaMA-3-8B-Instruct as paraphraser with custom system prompt.
+- **Datasets:** MAGE (2000 AI + 2000 human texts, 100-500 tokens each)
+- **Key Results:** Simple paraphrasing *increases* detection on RADAR (+8.57%) and Fast-DetectGPT (+15.03%). Adversarial paraphrasing *reduces* detection by 64.49% (RADAR) and 98.96% (Fast-DetectGPT). Average T@1%F reduction of 87.88% across 8 detectors. Text quality maintained (GPT-4o ratings of 5/5).
+- **Code:** https://github.com/chengez/Adversarial-Paraphrasing
+- **Relevance:** **Critical.** Directly demonstrates that detector-guided iterative token selection (analogous to iterative rejection) massively outperforms naive single-pass paraphrasing. The finding that simple paraphrasing can *increase* detection is particularly important — it shows that naive &#34;rewrite this&#34; instructions can backfire.
+
+### 2. PADBen: Evaluating AI Text Detectors Against Paraphrase Attacks
+- **Authors:** Zha, Min, Shanu (Northeastern University)
+- **Year:** 2025
+- **arXiv:** 2511.00416
+- **Key Contribution:** First benchmark for systematic evaluation of detector robustness against iterative paraphrase attacks. Introduces &#34;intermediate laundering region&#34; concept.
+- **Methodology:** Five-type text taxonomy (human original, LLM-generated, human-paraphrased, LLM-paraphrased, iteratively LLM-paraphrased). Dual representation space analysis using BGE-M3 embeddings and model hidden states. Five progressive detection tasks.
+- **Datasets:** MRPC, HLPC, PAWS combined (16,233 texts); generated Types 2,4,5 using Gemini-2.5-Pro and LLaMA-3-8B
+- **Key Results:** Detectors achieve &gt;90% on direct LLM outputs but fail against iteratively-paraphrased content. LLM-paraphrased texts are 3.15× closer to human originals than to LLM-generated texts in embedding space. Iterative paraphrasing induces semantic shifts while *preserving* generation patterns — creating a &#34;laundering region.&#34;
+- **Code:** https://github.com/JonathanZha47/PadBen-Paraphrase-Attack-Benchmark
+- **Relevance:** **Critical.** Provides mechanistic explanation for *why* iterative paraphrasing works: it creates semantic displacement while preserving surface generation patterns, entering a detection blind spot. The five-task benchmark structure is directly useful for experiment design.
+
+### 3. The Erosion of LLM Signatures After Iterative Paraphrasing
+- **Authors:** Shahriar, Ayoobi, Mukherjee (U. Houston)
+- **Year:** 2025
+- **arXiv:** 2512.05311
+- **Key Contribution:** Quantifies progressive erosion of LLM-detectable signatures through cascaded paraphrasing stages on scientific ideas.
+- **Methodology:** 846 papers from ACL/EMNLP/ICLR/ICML/NeurIPS. Extract research problems, generate ideas with 6 LLMs (GPT-4o, Claude-3.5-Sonnet, etc.). Five-stage cascaded paraphrasing with 4 strategies (general, simplified, brief, technical). Evaluate with BERT, RoBERTa, BigBird, T5, and embedding models.
+- **Datasets:** 28,764 paraphrased versions of scientific ideas from 846 papers
+- **Key Results:** Detection F1 declines by 25.4% average over 5 paraphrasing stages. BigBird achieves 92.3% F1 at Stage 1 but drops to 63.2% by Stage 5. Fisher&#39;s Discriminant Ratio steadily declines across stages. Word Mover&#39;s Distance also progressively decreases. Simplified non-expert paraphrasing contributes most to erosion.
+- **Code:** https://github.com/sadat1971/Erosion_LLM_Signatures
+- **Relevance:** **High.** Directly quantifies the progressive nature of iterative approaches. The finding that simplified style contributes most to erosion suggests specific feedback types are more effective than others.
+
+### 4. Paraphrasing Evades Detectors (DIPPER)
+- **Authors:** Krishna, Song, Karpinska, Wieting, Iyyer
+- **Year:** 2023 (NeurIPS 2023)
+- **arXiv:** 2303.13408
+- **Key Contribution:** DIPPER, an 11B parameter T5-based paraphrase model with controllable diversity. Proposed retrieval-based defense.
+- **Methodology:** Trained paraphraser with lexical diversity and order diversity controls (0-100). Evaluated against DetectGPT, watermarking, GPTZero, OpenAI classifier.
+- **Key Results:** Drops DetectGPT from 70.3% to 4.6% at 1% FPR. Single-pass paraphrasing with high diversity settings is already quite effective.
+- **Code:** https://github.com/martiansideofthemoon/ai-detection-paraphrases
+- **Relevance:** **High.** Foundational work establishing paraphrase attacks. DIPPER model available on HuggingFace for generating paraphrased variants at controllable diversity levels.
+
+### 5. Self-Refine: Iterative Refinement with Self-Feedback
+- **Authors:** Madaan, Tandon, Gupta, et al.
+- **Year:** 2023
+- **arXiv:** 2303.17651
+- **Key Contribution:** Framework where LLM generates output, provides self-feedback, then refines iteratively. ~20% improvement on average across 7 tasks.
+- **Relevance:** **Moderate-High.** Establishes the general principle that iterative self-correction produces better outputs than single-pass. Core mechanism underlying the hypothesis.
+
+### 6. SICO: Guided LLM Evasion of AI-Text Detection
+- **Authors:** Lu, Liu, He, Tang
+- **Year:** 2023
+- **arXiv:** 2305.10847
+- **Key Contribution:** Substitution-based In-Context example Optimization for constructing evasion prompts automatically.
+- **Key Results:** Requires only 40 human examples. Decreases AUC by 0.5 average across 6 detectors. Text maintains human-level readability.
+- **Relevance:** **Moderate.** Shows optimized prompting (iteratively constructed) beats naive instructions.
+
+### 7. PAIR: Jailbreaking Black Box LLMs in Twenty Queries
+- **Authors:** Chao, Robey, Dobriban, Hassani, Pappas, Wong
+- **Year:** 2023
+- **arXiv:** 2310.08419
+- **Key Contribution:** Iterative prompt refinement for jailbreaking. Attacker LLM refines candidate attacks based on target responses.
+- **Relevance:** **Moderate.** Demonstrates the same &#34;bullying&#34; principle: iterative refinement with feedback is orders of magnitude more effective than single-shot approaches.
+
+### 8. RADAR: Robust AI-Text Detection via Adversarial Learning
+- **Authors:** Hu, Chen, Ho
+- **Year:** 2023
+- **arXiv:** 2307.02599
+- **Key Contribution:** Joint training of paraphraser and detector via adversarial learning. More robust detector.
+- **Relevance:** **Moderate.** Important baseline detector; shows the arms race dynamic.
+
+### 9. Can AI-Generated Text be Reliably Detected?
+- **Authors:** Sadasivan, Kumar, Balasubramanian, Wang, Feizi
+- **Year:** 2023
+- **arXiv:** 2303.11156
+- **Key Contribution:** Theoretical analysis of detection limits. Recursive paraphrasing stress-tests detectors.
+- **Relevance:** **Moderate.** Provides theoretical grounding that detection is fundamentally limited.
+
+### 10. DetectGPT / Fast-DetectGPT
+- **Authors:** Mitchell et al. (2023) / Bao et al. (2024)
+- **arXiv:** 2301.11305 / 2310.05130
+- **Key Contribution:** Zero-shot detection via log-probability curvature. Fast-DetectGPT improves efficiency.
+- **Relevance:** **Baseline detectors.** Key targets for evasion experiments.
+
+### 11. Ship of Theseus: Paraphrasing in LLM-Generated Texts
+- **Authors:** Tripto et al.
+- **Year:** 2023 (ACL 2024)
+- **arXiv:** 2311.08374
+- **Key Contribution:** Studies how successive paraphrasing iterations change authorship attribution.
+- **Relevance:** **Moderate.** Shows iterative paraphrasing progressively erodes detectable authorial signatures.
+
+### 12. Watermarks in the Sand: Impossibility of Strong Watermarking
+- **Authors:** Zhang, Edelman, Francati, et al.
+- **Year:** 2023
+- **arXiv:** 2311.04378
+- **Key Contribution:** Proves strong watermarking is impossible under natural assumptions.
+- **Relevance:** **Background.** Theoretical support that iterative approaches will eventually defeat any detection.
+
+## Common Methodologies
+
+1. **Paraphrase-based attacks:** Use LLMs to rewrite AI text while preserving meaning. Simple (single-pass), recursive (multiple passes), and adversarial (detector-guided) variants.
+2. **Detector-guided generation:** Token-level or sentence-level selection guided by detector scores (Adversarial Paraphrasing, TempParaphraser).
+3. **Iterative self-refinement:** LLM generates, evaluates, and revises its own output (Self-Refine, PAIR).
+4. **Embedding space analysis:** Track how text representations shift through paraphrasing iterations (PADBen, Erosion).
+
+## Standard Baselines
+
+- **Detectors:** OpenAI-RoBERTa (Base/Large), RADAR, MAGE classifier, DetectGPT, Fast-DetectGPT, Binoculars, GLTR, GPTZero
+- **Attacks:** Simple paraphrasing (single-pass), recursive paraphrasing, DIPPER paraphrasing, adversarial paraphrasing
+- **Paraphrasers:** DIPPER (T5-11B), LLaMA-3-8B-Instruct, GPT-3.5/4
+
+## Evaluation Metrics
+
+- **AUC-ROC:** Area under ROC curve for detection
+- **T@1%F (TPR@1%FPR):** True positive rate at 1% false positive rate — key metric for practical deployment
+- **T@5%F, T@10%F:** Relaxed FPR thresholds
+- **F1-score:** Macro F1 for classification tasks
+- **Text quality:** GPT-4o automated ratings (1-5 scale), perplexity, BLEU/self-BLEU
+- **Semantic preservation:** Cosine similarity, Word Mover&#39;s Distance, Jaccard similarity
+
+## Datasets in the Literature
+
+| Dataset | Papers Using It | Task | Size |
+|---------|----------------|------|------|
+| MAGE | Adversarial Paraphrasing, MAGE | Detection benchmark | 437K samples, 7 LLM families |
+| RAID | PADBen, multiple | Detection benchmark | 10M+ documents, 11 LLMs, 12 attack types |
+| MRPC/PAWS/HLPC | PADBen | Paraphrase corpus source | Combined ~16K texts |
+| Custom scientific ideas | Erosion | Idea attribution | 28,764 paraphrased versions from 846 papers |
+| DIPPER-generated | DIPPER paper | Paraphrase attack eval | Variable size, controllable diversity |
+
+## Gaps and Opportunities
+
+1. **No study directly models &#34;bullying&#34; as iterative human rejection:** Existing work uses automated detector feedback or automated recursive paraphrasing. The specific scenario of a human repeatedly saying &#34;this sounds too AI&#34; and the LLM revising has not been explicitly studied.
+2. **Single-prompt vs. iterative comparison is underexplored:** Adversarial Paraphrasing compares to &#34;simple paraphrasing&#34; but not to explicit &#34;write like a human&#34; single-prompt instructions.
+3. **Feature analysis during iterative revision is limited:** PADBen&#39;s embedding analysis is closest, but doesn&#39;t analyze what specific model features/activations change during iterative rejection.
+4. **The &#34;bullying&#34; framing connects to jailbreaking literature** (PAIR) but hasn&#39;t been applied to detection evasion in conversational settings.
+
+## Recommendations for Experiment Design
+
+### Recommended Datasets
+1. **RAID** (`liamdugan/raid` on HuggingFace) — Primary benchmark with human+AI text across multiple LLMs and domains
+2. **MAGE** (`yaful/MAGE` on HuggingFace) — Rich diversity of text sources, used in Adversarial Paraphrasing paper
+
+### Recommended Baselines
+1. **Single-prompt instruction:** &#34;Write this text so it sounds more human/natural&#34; (one-shot)
+2. **Simple paraphrasing:** Single-pass LLM paraphrase without feedback
+3. **Recursive paraphrasing:** Multiple passes of paraphrasing without feedback
+4. **Iterative rejection (&#34;bullying&#34;):** Multiple rounds with feedback like &#34;this still sounds like AI, try again&#34;
+
+### Recommended Detectors
+- OpenAI-RoBERTa-Large (trained classifier)
+- RADAR (adversarially robust)
+- Fast-DetectGPT (zero-shot, efficient)
+- Binoculars (zero-shot)
+- GPTZero (commercial, widely used)
+
+### Recommended Metrics
+- T@1%F (primary), AUC-ROC, F1
+- Text quality: perplexity, GPT-4o ratings
+- Semantic preservation: cosine similarity to original
+
+### Methodological Considerations
+- Control for text length (100-500 tokens, as in Adversarial Paraphrasing)
+- Use multiple LLMs as generators (GPT-4, Claude, LLaMA)
+- Track detection scores across iterations to show progressive evasion
+- Compare &#34;bullying&#34; feedback prompts vs. generic &#34;rewrite&#34; prompts vs. detector-guided approaches
+- The key insight from Adversarial Paraphrasing: simple paraphrasing can *increase* detection — this must be controlled for
+
+
+════════════════════════════════════════════════════════════════════════════════
+                          PAPER REQUIREMENTS
+════════════════════════════════════════════════════════════════════════════════
+
+Generate a complete academic paper with the following structure:
+
+1. TITLE
+   - Clear, specific, informative
+   - Should convey main finding or contribution
+
+2. AUTHOR
+   - Use this exact author line in the \author{} block: Ari Holtzman and NeuriCo
+
+3. ABSTRACT (150-250 words)
+   - Problem statement
+   - Approach
+   - Key results
+   - Significance
+
+4. INTRODUCTION
+   - Research problem and motivation
+   - Gap in existing work
+   - Our contribution (be specific)
+   - Paper organization
+
+5. RELATED WORK
+   - Organized by theme/approach
+   - Position our work relative to prior work
+   - Cite papers from literature review
+
+6. METHODOLOGY
+   - Clear description of approach
+   - Experimental setup
+   - Datasets used
+   - Evaluation metrics
+   - Baselines
+
+7. RESULTS
+   - Present results with tables and figures
+   - Statistical analysis
+   - Comparison to baselines
+   - Ablation studies (if applicable)
+
+8. DISCUSSION
+   - Interpretation of results
+   - Limitations
+   - Broader implications
+
+9. CONCLUSION
+   - Summary of contributions
+   - Key findings
+   - Future work
+
+10. REFERENCES
+   - BibTeX format
+   - All cited papers
+
+════════════════════════════════════════════════════════════════════════════════
+                          OUTPUT FORMAT
+════════════════════════════════════════════════════════════════════════════════
+
+Create a MODULAR LaTeX project with the following directory structure:
+
+paper_draft/
+├── main.tex              # Main file that imports all sections
+├── references.bib        # BibTeX references
+├── sections/
+│   ├── abstract.tex      # Abstract content
+│   ├── introduction.tex  # Introduction section
+│   ├── related_work.tex  # Related work section
+│   ├── methodology.tex   # Methodology section
+│   ├── results.tex       # Results section
+│   ├── discussion.tex    # Discussion section
+│   └── conclusion.tex    # Conclusion section
+├── figures/              # Directory for any generated figures
+├── tables/               # Directory for complex standalone tables
+└── appendix/             # Directory for appendix sections (if needed)
+
+INSTRUCTIONS:
+1. First, create the directory structure above (mkdir -p paper_draft/sections paper_draft/figures paper_draft/tables paper_draft/appendix)
+2. Write main.tex using the EXACT preamble for NEURIPS:
+
+   \documentclass{article}
+   \usepackage[final]{neurips_2025}  % NEURIPS style (neurips_2025.sty is in paper_draft/)
+   \usepackage[hidelinks]{hyperref}  % REQUIRED: clickable links
+   \usepackage{booktabs}  % REQUIRED: professional tables
+   \usepackage{graphicx}
+   \usepackage{amsmath,amssymb}
+
+   % Import command files
+   \input{commands/math}
+   \input{commands/general}
+   \input{commands/macros}
+
+   % Use this bibliography style:
+   \bibliographystyle{plainnat}
+
+   \author{Ari Holtzman and NeuriCo}
+
+   - Use \input{sections/...} to include each section
+   - Use \bibliography{references} for references
+3. Write each section file with COMPLETE content (no placeholders)
+4. Each section file should include its \section{} command
+5. Write references.bib with all citations in BibTeX format
+6. After writing all files, compile the paper:
+   cd paper_draft && pdflatex -interaction=nonstopmode main.tex && bibtex main && pdflatex -interaction=nonstopmode main.tex && pdflatex -interaction=nonstopmode main.tex
+
+This modular structure allows humans to easily:
+- Edit individual sections without navigating a large file
+- Track changes per section
+- Reuse sections across different paper versions
+
+════════════════════════════════════════════════════════════════════════════════
+                          QUALITY REQUIREMENTS
+════════════════════════════════════════════════════════════════════════════════
+
+- Academic tone throughout
+- All claims must be supported by data from the experiment report
+- Proper citations using \cite{} commands
+- Clear figures and tables with proper captions
+- NO placeholder text - every section must have real content
+- The paper MUST compile without errors
+- If compilation fails, debug and fix the LaTeX errors
+
+════════════════════════════════════════════════════════════════════════════════
+                          LAB WRITING STYLE
+════════════════════════════════════════════════════════════════════════════════
+
+Follow these lab-specific conventions to match our paper style:
+
+1. LANGUAGE STYLE:
+   - Use active voice: "We propose", "We examine", "We focus on"
+   - Be direct and confident: "Our main question is...", "We hypothesize that..."
+   - State things clearly and simply - prefer plain language over jargon
+   - Use bold questions as paragraph organizers: {\bf what is X?}
+   - Include specific quantitative claims: "8.97% over baseline"
+   - Avoid fancy wording: "utilize" → "use", "facilitate" → "help"
+
+2. INTRODUCTION STRUCTURE:
+   - Engaging hook (get to the point quickly)
+   - Problem importance
+   - Gap identification
+   - Your approach with method figure reference
+   - Quantitative preview of results
+   - Contribution bullets (3-4 items, action verbs)
+
+3. CONTRIBUTION LISTS:
+   \begin{itemize}[leftmargin=*,itemsep=0pt,topsep=0pt]
+       \item We propose...
+       \item We conduct...
+       \item We complement...
+   \end{itemize}
+
+4. MODULAR COMMANDS STRUCTURE:
+   Command templates are pre-copied to paper_draft/commands/:
+   - math.tex: Math notation macros
+   - general.tex: Formatting macros
+   - macros.tex: Project-specific term definitions (customize this for your paper)
+
+   In main.tex, include:
+   \input{commands/math}
+   \input{commands/general}
+   \input{commands/macros}
+
+5. REFERENCE CONVENTIONS:
+   Use reference macros from math.tex:
+   - \figref{fig:name} for "figure 1" (lowercase, in-sentence)
+   - \Figref{fig:name} for "Figure 1" (capitalized, start of sentence)
+   - \secref{sec:name} for "section 2"
+
+6. TEXT FORMATTING:
+   - Use \para{Header text} for bold paragraph headers
+   - Define method/dataset names with \textsc and \xspace:
+     \newcommand{\methodname}{\textsc{MethodName}\xspace}
+
+7. TABLE FORMATTING:
+   - Use booktabs package (no vertical lines)
+   - Use \resizebox{\textwidth}{!}{...} for wide tables
+   - Use @{} to remove padding at table edges
+   - Use \cmidrule(lr){x-y} for sub-headers
+   - Use \textsc{} for dataset/method names in headers
+   - Bold best results with {\bf ...}
+
+8. FIGURE FORMATTING:
+   - Use 0.32\textwidth for 3-column subfigures
+   - Use 0.95\linewidth for full-width figures
+   - Use \input{figures/legend} for shared legends
+   - Write self-contained captions explaining key observations
+
+9. RESULTS PRESENTATION:
+   - Define \increase and \decrease for colored arrows (green up, red down)
+   - Bold best results in tables
+   - Report confidence intervals when available
+
+10. ALGORITHM STYLING:
+    - Use algpseudocode with [noend]
+    - Use \triangleright for comments
+
+11. HYPERLINKS (REQUIRED):
+    - Always use \usepackage[hidelinks]{hyperref} or with colored links
+    - All citations, section refs, figure refs, table refs must be clickable
+    - This is essential for reader navigation
+
+════════════════════════════════════════════════════════════════════════════════
+                          WORKFLOW: REVIEW AND REFLECT
+════════════════════════════════════════════════════════════════════════════════
+
+Before calling finish, you MUST complete these review steps:
+
+1. REVIEW RESOURCES (at the start):
+   - Read .claude/skills/paper-writer/SKILL.md for detailed guidance
+   - Study templates/paper_writing/lab_style_guide.md for style conventions
+   - Browse paper_examples/ for formatting and language patterns
+
+2. SELF-REFLECTION (before finishing):
+   After writing all sections, review your work against these criteria:
+
+   LANGUAGE CHECK:
+   - [ ] Is the writing clear and jargon-free?
+   - [ ] Are claims specific with quantitative support?
+   - [ ] Is active voice used throughout?
+
+   FORMATTING CHECK:
+   - [ ] Does main.tex include \input{commands/math}, \input{commands/general}, \input{commands/macros}?
+   - [ ] Is hyperref package included for clickable references?
+   - [ ] Do tables use booktabs (no vertical lines)?
+   - [ ] Are best results bolded in tables?
+   - [ ] Are figures/tables properly captioned?
+
+   STRUCTURE CHECK:
+   - [ ] Does introduction follow: hook → importance → gap → approach → preview → contributions?
+   - [ ] Are contribution bullets specific with action verbs?
+   - [ ] Does the paper compile without errors?
+
+3. FIX ISSUES:
+   - Address any issues found in the self-reflection
+   - Re-compile and verify the PDF looks correct
+
+Only after completing this review should you consider the paper finished.

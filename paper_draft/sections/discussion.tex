@@ -1,0 +1,46 @@
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Why Does Rejection Work Better Than Instruction?}
+
+Our most striking result is that telling a model ``this sounds like AI, try again'' after seeing its output is more effective than proactively asking it to ``write like a human.'' We hypothesize that this asymmetry arises because the rejection context provides information the model cannot access from instruction alone: a concrete example of what its AI-like defaults look like. When the model sees its own rejected output in the conversation history, it can identify and avoid the specific patterns present in that output. In contrast, a single-shot humanization instruction asks the model to anticipate what ``AI-like'' features to avoid without any concrete reference point.
+
+This interpretation is consistent with the Self-Refine framework~\citep{madaan2023selfrefine}, which shows that models improve more from evaluating their own outputs than from generic instructions. It also connects to the PAIR jailbreaking approach~\citep{chao2023pair}, where iterative feedback-driven refinement is dramatically more effective than single-shot prompt engineering.
+
+\subsection{Why Does the Effect Rebound?}
+
+The non-monotonic trajectory---a sharp drop at iteration~1 followed by a rebound---was unexpected. We propose three possible explanations:
+
+\para{Context window saturation.} As the conversation grows (6+ turns with full text at each step), the model may prioritize recent context over earlier rejection feedback. The accumulated text in the context window may push the model back toward its default generation patterns.
+
+\para{Overcorrection cycling.} The model may alternate between overcorrecting (producing excessively casual text) and reverting to defaults. Some bullied outputs exhibited markers of overcorrection, \eg ``Alright, here's me being totally real:''---which may trigger different detection heuristics.
+
+\para{Feature competition.} The model may have a limited set of ``human-like'' generation strategies. After exhausting the most effective strategy at iteration~1, subsequent iterations explore less effective alternatives, producing text that is differently styled but still detectably AI.
+
+The practical implication is clear: users should stop after one round of rejection. Additional rounds are not just unhelpful---they actively degrade the evasion effect.
+
+\subsection{A Two-Layer Model of AI Text Detectability}
+
+Our results suggest that AI text features exist at two distinct layers:
+
+\para{Surface layer.} Formal transition phrases (``furthermore,'' ``it is important to note''), uniform sentence structure, and AI buzzwords. These features are easily eliminated by bullying (AI phrase count drops to 0, readability increases dramatically) and likely drive detection in lightweight classifiers and human perception.
+
+\para{Distributional layer.} Token-level statistical patterns---perhaps in vocabulary distribution, positional biases, or subtle syntactic preferences---that persist even after surface-level humanization. The \robertalarge detector captures these features (0.975+ across all conditions), suggesting that robust detection relies on this deeper layer.
+
+This two-layer structure explains why bullying may work against commercial detectors like Pangram (which may weight surface features heavily) while failing against more robust classifiers. It also explains the user observation that motivated our study: bullied text \emph{reads} more human to people and passes surface-level detectors, even though statistical analysis reveals persistent AI patterns.
+
+\subsection{Limitations}
+
+Our study has several important limitations:
+
+\para{Detector vintage.} Our RoBERTa detectors were trained on GPT-2 era text. Modern commercial detectors (Pangram, GPTZero, Originality.ai) may respond differently to bullying. The user observation that motivated this study referenced Pangram, which we could not evaluate against due to API access constraints.
+
+\para{Limited model coverage.} We tested two models (\gptfour and \claude). Other models---particularly open-weight models like LLaMA---may exhibit different bullying dynamics.
+
+\para{Genre restriction.} All prompts were essay-style writing. Results may differ for technical writing, fiction, code, or other genres where AI text has different characteristics.
+
+\para{No human evaluation.} We did not verify whether humans perceive bullied text as more human-sounding. Our results show that detectors are fooled, but human perception may diverge from classifier scores.
+
+\para{Context asymmetry.} Real-world bullying involves shorter, more natural exchanges. Our 5-round protocol with maintained conversation history creates a long context that may distort the model's behavior compared to typical user interactions.
+
+\para{Statistical power for cross-model comparison.} The \claude experiment used only 15 prompts (vs.\ 40 for \gptfour), limiting our ability to draw strong conclusions about cross-model differences.

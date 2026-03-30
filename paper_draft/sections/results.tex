@@ -1,0 +1,129 @@
+\section{Results}
+\label{sec:results}
+
+\subsection{Bullying Dramatically Reduces Detection at the Best Iteration}
+
+\Tabref{tab:best_iteration} presents the central result: at their best iteration across six rounds, bullied texts achieve substantially lower detection scores than all other conditions. \genericbully achieves a mean best-iteration score of 0.460, with 55.0\% of texts falling below the 0.5 detection threshold (classified as human). \specificbully performs similarly at 0.443 (52.5\% below threshold). In contrast, the baseline achieves only 10.0\% below threshold, and \singleshot humanization reaches just 17.5\%.
+
+\begin{table}[t]
+    \centering
+    \caption{Best-iteration AI detection scores (\robertabase) across conditions for \gptfour. For iterative conditions, we report the minimum score across all iterations per prompt. Lower scores indicate more human-like text. Best results in \textbf{bold}.}
+    \label{tab:best_iteration}
+    \begin{tabular}{@{}lcc@{}}
+        \toprule
+        \textbf{Condition} & \textbf{Mean Best Score} & \textbf{\% Below 0.5} \\
+        \midrule
+        Baseline & 0.867 & 10.0\% \\
+        \singleshot humanize & 0.822 & 17.5\% \\
+        \recursive (min) & 0.799 & 17.5\% \\
+        \midrule
+        \genericbully (min) & \textbf{0.460} & \textbf{55.0\%} \\
+        \specificbully (min) & 0.443 & 52.5\% \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+This represents a reduction of 0.407 points from the baseline mean (0.867 $\to$ 0.460) for generic bullying---a 47\% relative reduction in detection confidence. \recursive achieves only a modest improvement (0.867 $\to$ 0.799), confirming that the rejection feedback itself, not mere rewriting, drives the effect.
+
+\subsection{The Effect Is Non-Monotonic}
+
+\Figref{fig:trajectory} shows the iteration-by-iteration trajectory of detection scores. Rather than monotonically decreasing, scores follow a characteristic V-shaped pattern. For \genericbully, scores drop sharply from 0.921 at iteration 0 to 0.706 at iteration 1, then rebound: 0.784, 0.793, 0.900, and 0.935 at iterations 2--5. \specificbully shows a similar pattern with more variability. \recursive scores remain consistently high (0.859--0.970) across all iterations.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.95\linewidth]{figures/iteration_trajectory.png}
+    \caption{Mean AI detection score (\robertabase) across iterations for \gptfour. Bullying conditions show a V-shaped trajectory: scores drop sharply at iteration~1 then rebound. \recursive remains consistently high. Error bars show standard error of the mean.}
+    \label{fig:trajectory}
+\end{figure}
+
+\Tabref{tab:trajectory} provides the full numerical trajectory. The first rejection round is the most effective for both bullying conditions. For \genericbully, iteration~1 was the best iteration for 11 of 40 prompts (28\%). For \specificbully, iteration~1 was best for 16 of 40 prompts (40\%). The model's immediate response to rejection is its most effective attempt at humanization.
+
+\begin{table}[t]
+    \centering
+    \caption{Mean AI detection scores (\robertabase) across iterations for iterative conditions on \gptfour. Iteration~0 is the initial generation before any feedback. \textbf{Bold} marks the lowest (best) score per condition.}
+    \label{tab:trajectory}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{@{}lcccccc@{}}
+        \toprule
+        \textbf{Condition} & \textbf{Iter 0} & \textbf{Iter 1} & \textbf{Iter 2} & \textbf{Iter 3} & \textbf{Iter 4} & \textbf{Iter 5} \\
+        \midrule
+        \recursive & 0.859 & 0.970 & 0.914 & 0.951 & 0.944 & 0.966 \\
+        \genericbully & 0.921 & \textbf{0.706} & 0.784 & 0.793 & 0.900 & 0.935 \\
+        \specificbully & 0.855 & \textbf{0.693} & 0.993 & 0.971 & 0.731 & 0.798 \\
+        \bottomrule
+    \end{tabular}
+    }
+\end{table}
+
+\subsection{Final-Iteration Scores Rebound to Baseline}
+
+\Tabref{tab:final_iteration} shows detection scores at the final iteration (iteration~5 for iterative conditions). After five rounds of bullying, the advantage largely disappears. \genericbully ends at 0.935 and \specificbully at 0.798---both much closer to the baseline (0.867) than at their best iteration. None of the final-iteration comparisons reach statistical significance (Wilcoxon signed-rank test; all $p > 0.05$).
+
+\begin{table}[t]
+    \centering
+    \caption{Final-iteration AI detection scores (\robertabase) for \gptfour. For iterative conditions, this is iteration~5. None of the pairwise comparisons vs.\ baseline reach statistical significance.}
+    \label{tab:final_iteration}
+    \begin{tabular}{@{}lccc@{}}
+        \toprule
+        \textbf{Condition} & \textbf{Mean $\pm$ Std} & \textbf{Median} & \textbf{\% Below 0.5} \\
+        \midrule
+        Baseline & 0.867 {\scriptsize $\pm$ 0.302} & 0.999 & 10.0\% \\
+        \singleshot humanize & 0.822 {\scriptsize $\pm$ 0.349} & 0.999 & 17.5\% \\
+        \recursive & 0.966 {\scriptsize $\pm$ 0.158} & 1.000 & 2.5\% \\
+        \genericbully & 0.935 {\scriptsize $\pm$ 0.225} & 1.000 & 5.0\% \\
+        \specificbully & 0.798 {\scriptsize $\pm$ 0.350} & 0.998 & 17.5\% \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+This rebound is the central surprise of our study. It means that the practical advice for users attempting to evade detection is to stop after one round of rejection---additional iterations are counterproductive.
+
+\subsection{Recursive Paraphrasing Increases Detection}
+
+A striking finding is that \recursive makes text \emph{more} detectable, not less. The initial generation scores 0.859, but after five rounds of ``rewrite this in different words,'' the score rises to 0.966---and only 2.5\% of texts fall below the 0.5 threshold, compared to 10.0\% for the raw baseline. This confirms the finding of \citet{cheng2025adversarial} that simple paraphrasing can increase detection, and provides a clean control demonstrating that the bullying effect is not driven by mere rewriting.
+
+\subsection{Bullying Eliminates Surface Markers but Not Deep Patterns}
+
+\Tabref{tab:quality} shows text quality metrics across conditions. Bullied text shows dramatic changes in surface-level features: AI phrase counts drop to 0.0 (from 1.6 at baseline), Flesch Reading Ease increases from 8.2 to 59.6--70.5, and average sentence length decreases from 19.3 to 11.4--19.5 words. These changes indicate that bullying eliminates the stereotypical markers of AI text---formal transitions, complex sentence structures, and AI buzzwords.
+
+\begin{table}[t]
+    \centering
+    \caption{Text quality metrics for \gptfour at the final iteration. Bullied text eliminates AI phrases and increases readability but diverges more from the original intent (lower semantic similarity). \textbf{Bold} marks the most human-like value per metric.}
+    \label{tab:quality}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{@{}lccccc@{}}
+        \toprule
+        \textbf{Metric} & \textbf{Baseline} & \textbf{\singleshot} & \textbf{\recursive} & \textbf{\genericbully} & \textbf{\specificbully} \\
+        \midrule
+        AI phrase count & 1.6 & 0.1 & 1.2 & \textbf{0.0} & \textbf{0.0} \\
+        Flesch Reading Ease & 8.2 & 54.9 & 10.4 & 59.6 & \textbf{70.5} \\
+        Avg.\ sentence length & 19.3 & 18.7 & 21.0 & 19.5 & \textbf{11.4} \\
+        Semantic sim.\ to baseline & 1.000 & 0.745 & 0.872 & 0.622 & 0.626 \\
+        Word count & 174 & 182 & 194 & 175 & 153 \\
+        \bottomrule
+    \end{tabular}
+    }
+\end{table}
+
+However, the \robertalarge detector tells a different story. \Tabref{tab:large_detector} shows that the larger detector maintains high detection confidence (0.975--0.996) across all conditions, including bullied text. This suggests that while bullying removes surface-level style cues that the base detector relies on, deeper distributional patterns---likely in token-level statistics---persist and are captured by the more capable classifier.
+
+\begin{table}[t]
+    \centering
+    \caption{Final-iteration AI detection scores (\robertalarge) for \gptfour. The larger detector is robust to all conditions, including bullying.}
+    \label{tab:large_detector}
+    \begin{tabular}{@{}lc@{}}
+        \toprule
+        \textbf{Condition} & \textbf{Mean $\pm$ Std} \\
+        \midrule
+        Baseline & 0.951 {\scriptsize $\pm$ 0.102} \\
+        \singleshot humanize & 0.996 {\scriptsize $\pm$ 0.016} \\
+        \recursive & 0.989 {\scriptsize $\pm$ 0.032} \\
+        \genericbully & 0.996 {\scriptsize $\pm$ 0.022} \\
+        \specificbully & 0.975 {\scriptsize $\pm$ 0.124} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Cross-Model Comparison: Claude Is Resistant to Bullying}
+
+We repeated the experiment with \claude (15 prompts, 5 conditions). \claude text was detected as AI with near-perfect confidence (0.999--1.000) regardless of condition or iteration. This stark contrast with \gptfour suggests either that \claude has a stronger distributional ``fingerprint'' that the RoBERTa detectors capture, or that the detectors are particularly tuned to features that \claude cannot suppress through conversational feedback. This cross-model difference highlights that the effectiveness of bullying is model-dependent.

@@ -1,0 +1,40 @@
+\section{Methodology}
+\label{sec:method}
+
+\subsection{Task Formulation}
+
+We study the following scenario: a user generates text with an LLM, evaluates whether it ``sounds like AI,'' and if so, rejects it within the same conversation, prompting the model to try again. We formalize this as an iterative generation process. Let $\gM$ be a language model and $p_i$ the prompt at iteration $i$. At iteration 0, the model generates text $t_0 = \gM(p_0)$. At each subsequent iteration $i > 0$, the user provides rejection feedback $f_i$ and the model generates $t_i = \gM(p_0, t_0, f_1, t_1, \ldots, f_i)$, conditioned on the full conversation history. We measure the AI detection score $s(t_i) \in [0, 1]$ at each iteration using a trained classifier, where 1 indicates high confidence of AI origin.
+
+\subsection{Experimental Conditions}
+
+We evaluate five conditions, designed to isolate the contribution of iterative rejection from simple rewriting and explicit instruction:
+
+\para{Baseline.} Standard single-turn generation with no humanization instruction. This establishes the detection floor for raw LLM output.
+
+\para{\singleshot humanization.} A single prompt that explicitly requests human-like writing: ``Write this in a natural, human-like style that doesn't sound AI-generated.'' This represents the naive approach users might try first.
+
+\para{\recursive paraphrase.} Six iterations (initial + 5 rewrites) where the model is asked to ``rewrite this in different words'' with no rejection feedback. This controls for the effect of mere iteration without the rejection signal.
+
+\para{\genericbully.} Six iterations where each rejection uses generic feedback: ``This still sounds like it was written by AI. Try again and make it sound more natural and human.'' The model sees its previous attempts and the rejection in the conversation history.
+
+\para{\specificbully.} Six iterations with targeted stylistic feedback, \eg ``The transition phrases sound robotic,'' ``The sentence structure is too uniform,'' or ``You're using too many formal connectives.'' This tests whether the content of the rejection matters.
+
+\subsection{Data Construction}
+
+We designed 40 writing prompts covering diverse topics: mental health, technology, education, environment, politics, personal essays, and health. Each prompt requests 100--250 words of essay-style text. For each prompt, we generate text under all five conditions, producing 200 texts per condition (800 total for \gptfour). We additionally generate 75 texts per condition (300 total) using \claude via the OpenRouter API to test cross-model generalization.
+
+For iterative conditions, we maintain the full conversational context---each prior generation and rejection is included in the message history. This mirrors actual user behavior, where the LLM can see what it previously produced and why it was rejected. We use a temperature of 0.7 and a maximum of 500 tokens per generation.
+
+\subsection{Detection and Evaluation}
+
+\para{AI text detectors.} We use two RoBERTa-based detectors from the OpenAI detector suite~\citep{solaiman2019release}: \robertabase (125M parameters) and \robertalarge (355M parameters). Both are trained classifiers that output a probability $s \in [0, 1]$ of AI origin. While these detectors were originally trained on GPT-2 era text, they remain widely used benchmarks and allow reproducible evaluation without reliance on commercial APIs.
+
+\para{Text quality metrics.} We measure several dimensions of text quality to assess whether bullying preserves coherent, meaningful output:
+\begin{itemize}[leftmargin=*,itemsep=0pt,topsep=0pt]
+    \item \textbf{AI phrase count:} Number of stereotypical AI phrases (\eg ``it's important to note,'' ``in today's world'') detected in the output.
+    \item \textbf{Flesch Reading Ease:} Standard readability metric (higher = more readable).
+    \item \textbf{Semantic similarity:} Cosine similarity between sentence embeddings (all-MiniLM-L6-v2) of the baseline and final-iteration outputs.
+    \item \textbf{Average sentence length:} Mean words per sentence.
+\end{itemize}
+
+\para{Statistical analysis.} We use the Wilcoxon signed-rank test for paired comparisons between conditions, as detection scores are not normally distributed (they cluster near 0 and 1). We report both final-iteration and best-iteration comparisons, since the non-monotonic trajectory makes the choice of comparison point critical.

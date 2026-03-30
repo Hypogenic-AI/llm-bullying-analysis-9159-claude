@@ -1,0 +1,15 @@
+PDF: papers/zha_2025_padbench_paraphrase_attack_benchmark.pdf
+Total pages: 29
+Pages per chunk: 3
+
+Chunks:
+  zha_2025_padbench_paraphrase_attack_benchmark_chunk_001.pdf: pages 1-3
+  zha_2025_padbench_paraphrase_attack_benchmark_chunk_002.pdf: pages 4-6
+  zha_2025_padbench_paraphrase_attack_benchmark_chunk_003.pdf: pages 7-9
+  zha_2025_padbench_paraphrase_attack_benchmark_chunk_004.pdf: pages 10-12
+  zha_2025_padbench_paraphrase_attack_benchmark_chunk_005.pdf: pages 13-15
+  zha_2025_padbench_paraphrase_attack_benchmark_chunk_006.pdf: pages 16-18
+  zha_2025_padbench_paraphrase_attack_benchmark_chunk_007.pdf: pages 19-21
+  zha_2025_padbench_paraphrase_attack_benchmark_chunk_008.pdf: pages 22-24
+  zha_2025_padbench_paraphrase_attack_benchmark_chunk_009.pdf: pages 25-27
+  zha_2025_padbench_paraphrase_attack_benchmark_chunk_010.pdf: pages 28-29

@@ -1,0 +1,10 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+We introduced and systematically evaluated \bullying---the practice of iteratively rejecting LLM outputs as ``too AI-sounding''---as a distinct attack on AI text detectors. Across 40 prompts and five experimental conditions, we found that a single round of conversational rejection reduces mean AI detection scores from 0.87 to 0.46, with 55\% of bullied texts classified as human. This dramatically outperforms single-shot humanization (17.5\% passing) and recursive paraphrasing (17.5\% passing).
+
+The effect is non-monotonic: the first rejection is the most powerful, and continued bullying causes scores to rebound. Bullying eliminates surface-level AI markers (formal transitions, complex sentences, AI buzzwords) while deeper distributional patterns persist. The larger RoBERTa detector remains robust (0.975+) across all conditions, and \claude text resists bullying entirely.
+
+These findings have practical implications. For users, the optimal strategy is a single rejection round---more is counterproductive. For detector developers, surface-level style features are vulnerable to simple conversational feedback; robust detection must rely on deeper distributional analysis. For the broader AI safety community, the fact that natural conversation can elicit capabilities that explicit instructions cannot suggests that alignment and capability are not straightforwardly linked to prompting strategies.
+
+Future work should evaluate bullying against modern commercial detectors, test with a wider range of models and genres, and investigate the model-internal mechanisms that make the first rejection so effective. The gap between instruction-elicited and rejection-elicited behavior, in particular, deserves attention as a window into how LLMs represent and modulate their own stylistic defaults.

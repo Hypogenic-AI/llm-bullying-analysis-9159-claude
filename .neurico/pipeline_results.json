@@ -1,0 +1,27 @@
+{
+  "success": true,
+  "stages": {
+    "resource_finder": {
+      "success": true,
+      "completion_marker": "/workspaces/llm-bullying-analysis-9159-claude/.resource_finder_complete",
+      "outputs": {
+        "literature_review": "/workspaces/llm-bullying-analysis-9159-claude/literature_review.md",
+        "resources_catalog": "/workspaces/llm-bullying-analysis-9159-claude/resources.md",
+        "papers_dir": "/workspaces/llm-bullying-analysis-9159-claude/papers",
+        "datasets_dir": "/workspaces/llm-bullying-analysis-9159-claude/datasets",
+        "code_dir": "/workspaces/llm-bullying-analysis-9159-claude/code"
+      },
+      "log_file": "/workspaces/llm-bullying-analysis-9159-claude/logs/resource_finder_claude.log",
+      "transcript_file": "/workspaces/llm-bullying-analysis-9159-claude/logs/resource_finder_claude_transcript.jsonl",
+      "elapsed_time": 1781.6428153514862
+    },
+    "experiment_runner": {
+      "success": true,
+      "return_code": 0,
+      "elapsed_time": 4059.8200731277466,
+      "log_file": "/workspaces/llm-bullying-analysis-9159-claude/logs/execution_claude.log",
+      "transcript_file": "/workspaces/llm-bullying-analysis-9159-claude/logs/execution_claude_transcript.jsonl"
+    }
+  },
+  "work_dir": "/workspaces/llm-bullying-analysis-9159-claude"
+}

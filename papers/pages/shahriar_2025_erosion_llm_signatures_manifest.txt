@@ -1,0 +1,10 @@
+PDF: papers/shahriar_2025_erosion_llm_signatures.pdf
+Total pages: 14
+Pages per chunk: 3
+
+Chunks:
+  shahriar_2025_erosion_llm_signatures_chunk_001.pdf: pages 1-3
+  shahriar_2025_erosion_llm_signatures_chunk_002.pdf: pages 4-6
+  shahriar_2025_erosion_llm_signatures_chunk_003.pdf: pages 7-9
+  shahriar_2025_erosion_llm_signatures_chunk_004.pdf: pages 10-12
+  shahriar_2025_erosion_llm_signatures_chunk_005.pdf: pages 13-14

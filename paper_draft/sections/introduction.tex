@@ -1,0 +1,22 @@
+\section{Introduction}
+\label{sec:intro}
+
+A curious practice has emerged among users of large language models: when the output ``sounds too much like AI,'' users reject it---sometimes repeatedly---until the model produces something that feels more human. Users report that this \emph{iterative rejection}, colloquially called ``bullying'' the model, is more effective at producing human-sounding text than simply asking for it upfront. Anecdotal evidence suggests that text produced through bullying passes commercial AI detectors like Pangram, while text generated with explicit humanization instructions does not.
+
+This observation raises a fundamental question about how LLMs generate text: {\bf why does rejecting output as ``too AI'' work better than asking for human-like writing in the first place?} If models have the capacity to produce human-like text, why isn't that capacity activated by direct instruction? And does the effect accumulate with more rounds of rejection, or is there a point of diminishing returns?
+
+These questions matter for multiple stakeholders. For AI detector developers, understanding whether simple conversational feedback can defeat detectors reveals critical vulnerabilities. For educators and content moderators who rely on detectors, the ease with which detection can be evaded shapes policy decisions. For LLM researchers, the gap between instructed and rejection-elicited behavior reveals something about how models represent and modulate stylistic features.
+
+Prior work on evading AI text detectors has focused on paraphrase attacks~\citep{krishna2023paraphrasing,cheng2025adversarial}, recursive rewriting~\citep{shahriar2025erosion}, and detector-guided generation~\citep{lu2023sico}. However, these approaches either use automated detector feedback to guide token selection or apply blind recursive paraphrasing without any feedback signal. Neither captures the natural conversational rejection loop that users actually perform. The closest analogy is the PAIR jailbreaking framework~\citep{chao2023pair}, which uses iterative refinement with feedback to bypass safety filters---but applied to safety, not detection evasion.
+
+We directly test the \bullying phenomenon. We generate text with \gptfour and \claude across 40 writing prompts under five conditions: raw baseline, single-shot humanization, recursive paraphrasing, generic bullying (``this sounds like AI, try again''), and specific bullying (targeted stylistic feedback). We maintain full conversational context across iterations---each rejection is appended to the chat history, mirroring actual user behavior. We evaluate all outputs with RoBERTa-based AI text detectors and measure text quality through readability scores, AI phrase counts, and semantic similarity.
+
+Our key finding is that \bullying produces a \textbf{dramatic but non-monotonic} drop in detection scores. At their best iteration, bullied texts achieve a mean AI detection score of 0.46, with 55\% classified as human---far better than baselines (10\%) or single-shot humanization (17.5\%). However, the effect does not accumulate: the first rejection round is typically the most effective, and continued bullying causes scores to rebound toward baseline levels. Recursive paraphrasing without feedback actually \emph{increases} detectability, confirming that the rejection signal itself---not mere rewriting---drives the effect.
+
+We make the following contributions:
+\begin{itemize}[leftmargin=*,itemsep=0pt,topsep=0pt]
+    \item We introduce and systematically evaluate \bullying as a distinct attack on AI text detectors, showing that a single round of conversational rejection reduces detection from 87\% to 46\% mean AI score---outperforming single-shot humanization by 36 percentage points.
+    \item We demonstrate that the effect is non-monotonic: detection scores follow a V-shaped trajectory across iterations, with the first rejection as the global minimum for most prompts.
+    \item We show that recursive paraphrasing without rejection feedback \emph{increases} detectability, isolating conversational rejection as the active mechanism.
+    \item We provide evidence that bullying eliminates surface-level AI markers (formal transitions, complex sentences) while deeper distributional patterns persist, suggesting a two-layer structure in AI text detectability.
+\end{itemize}
